@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Filter Check | Probabilistic Data Structures Benchmark Tool</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: #0f1117;
+      color: #e0e0e0;
+      min-height: 100vh;
+    }
+
+    /* ─── Top bar ─── */
+    .controls-bar {
+      background: #1a1d27;
+      border-bottom: 1px solid #2a2d3a;
+      padding: 18px 32px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      gap: 18px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .controls-bar label {
+      display: flex;
+      flex-direction: column;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: .8px;
+      color: #8a8fa8;
+      gap: 5px;
+    }
+    .controls-bar input[type="number"] {
+      width: 130px;
+      padding: 8px 10px;
+      background: #13151d;
+      border: 1px solid #2e3247;
+      border-radius: 6px;
+      color: #e8e8e8;
+      font-size: 14px;
+    }
+    .controls-bar input[type="number"]:focus {
+      outline: none;
+      border-color: #5b7ff7;
+    }
+    .run-btn {
+      padding: 9px 22px;
+      background: #5b7ff7;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background .15s;
+      white-space: nowrap;
+    }
+    .run-btn:hover { background: #4a6be0; }
+    .run-btn:disabled { opacity: .5; cursor: not-allowed; }
+    #runRepeatBtn { background: #7b5bf7; }
+    #runRepeatBtn:hover { background: #6a4ae0; }
+
+    /* ─── Status ─── */
+    #status {
+      margin-left: auto;
+      font-size: 13px;
+      color: #8a8fa8;
+      align-self: center;
+    }
+
+    /* ─── Charts ─── */
+    .charts-container {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+      padding: 32px;
+      max-width: 1400px;
+      margin: 0 auto;
+    }
+    .chart-card {
+      background: #1a1d27;
+      border: 1px solid #2a2d3a;
+      border-radius: 12px;
+      padding: 24px;
+    }
+    .chart-card h2 {
+      font-size: 16px;
+      font-weight: 600;
+      margin-bottom: 16px;
+      color: #c0c4d8;
+    }
+    .chart-wrapper {
+      position: relative;
+      height: 340px;
+    }
+
+    /* ─── Explanation ─── */
+    .explanation {
+      max-width: 1400px;
+      margin: 0 auto 48px;
+      padding: 0 32px;
+    }
+    .explanation section {
+      background: #1a1d27;
+      border: 1px solid #2a2d3a;
+      border-radius: 12px;
+      padding: 28px 32px;
+      margin-bottom: 20px;
+    }
+    .explanation h2 {
+      font-size: 20px;
+      margin-bottom: 12px;
+      color: #c0c4d8;
+    }
+    .explanation h3 {
+      font-size: 16px;
+      margin: 16px 0 8px;
+      color: #95a0cc;
+    }
+    .explanation p, .explanation li {
+      line-height: 1.7;
+      font-size: 14px;
+      color: #a0a4b8;
+    }
+    .explanation ul { padding-left: 20px; }
+    .explanation a {
+      color: #7b9bff;
+      text-decoration: none;
+    }
+    .explanation a:hover { text-decoration: underline; }
+
+    @media (max-width: 900px) {
+      .charts-container { grid-template-columns: 1fr; }
+      .controls-bar { padding: 14px 16px; gap: 10px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Controls Bar -->
+  <div class="controls-bar">
+    <label>
+      Min Value
+      <input type="number" id="minVal" value="0" />
+    </label>
+    <label>
+      Max Value
+      <input type="number" id="maxVal" value="100000" />
+    </label>
+    <label>
+      Initial Sample Size
+      <input type="number" id="initSize" value="10000" />
+    </label>
+    <label>
+      Test Data Size
+      <input type="number" id="testSize" value="5000" />
+    </label>
+    <label>
+      Filter Capacity
+      <input type="number" id="filterCap" value="15000" />
+    </label>
+    <button class="run-btn" id="runRandomBtn">Run Benchmark with Randomized Data</button>
+    <button class="run-btn" id="runRepeatBtn">Run Benchmark with Repetitive Data</button>
+    <span id="status"></span>
+  </div>
+
+  <!-- Charts -->
+  <div class="charts-container">
+    <div class="chart-card">
+      <h2>False Positive Rate</h2>
+      <div class="chart-wrapper">
+        <canvas id="fprChart"></canvas>
+      </div>
+    </div>
+    <div class="chart-card">
+      <h2>Memory Consumption (bytes)</h2>
+      <div class="chart-wrapper">
+        <canvas id="memChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- Explanation -->
+  <div class="explanation">
+    <section>
+      <h2>Experiment Setup</h2>
+      <p>
+        This benchmark initializes three probabilistic data structures — <strong>Bloom Filter</strong>,
+        <strong>Cuckoo Filter</strong>, and <strong>Adaptive Cuckoo Filter</strong> — with a random
+        set of integers drawn uniformly from the specified range <em>[Min Value, Max Value]</em>.
+        The initial set size determines how many elements are inserted into each filter.
+      </p>
+      <p>
+        A separate test set of random integers (from the same range) is then generated. For each
+        test element, we check whether the element truly exists in the original set and whether each
+        filter reports it as present. A <strong>false positive</strong> occurs when the filter says
+        &ldquo;yes&rdquo; but the element is not actually in the original set. The <strong>false positive rate</strong>
+        is plotted cumulatively as each test element is processed.
+      </p>
+      <p>
+        Memory consumption is estimated for each data structure and plotted alongside the false
+        positive rate for comparison.
+      </p>
+    </section>
+
+    <section>
+      <h2>Data Structures</h2>
+
+      <h3>1. Bloom Filter</h3>
+      <p>
+        A Bloom filter uses a bit array and multiple hash functions. When an element is added, the
+        hash functions each set a bit in the array. To query membership, all corresponding bits are
+        checked — if any is 0, the element is definitely absent; if all are 1, it is <em>probably</em>
+        present (with some false positive probability). Bloom filters do not support deletion.
+      </p>
+      <ul>
+        <li><a href="https://en.wikipedia.org/wiki/Bloom_filter" target="_blank" rel="noopener">Wikipedia — Bloom Filter</a></li>
+        <li><a href="https://llimllib.github.io/bloomfilter-tutorial/" target="_blank" rel="noopener">Interactive Bloom Filter Tutorial</a></li>
+      </ul>
+
+      <h3>2. Cuckoo Filter</h3>
+      <p>
+        A Cuckoo filter stores compact fingerprints in a cuckoo hash table. It supports insertion,
+        lookup, and deletion. Each element is hashed to two candidate buckets; if both are full, an
+        existing entry is relocated (kicked) to its alternate bucket, similar to cuckoo hashing.
+        Cuckoo filters typically achieve lower false positive rates than Bloom filters at the same
+        memory budget.
+      </p>
+      <ul>
+        <li><a href="https://en.wikipedia.org/wiki/Cuckoo_filter" target="_blank" rel="noopener">Wikipedia — Cuckoo Filter</a></li>
+        <li><a href="https://www.cs.cmu.edu/~dga/papers/cuckoo-conext2014.pdf" target="_blank" rel="noopener">Original Paper — Fan et al., 2014</a></li>
+      </ul>
+
+      <h3>3. Adaptive Cuckoo Filter</h3>
+      <p>
+        The Adaptive Cuckoo Filter extends the standard Cuckoo filter by allowing fingerprint sizes
+        to grow dynamically. When a false positive is detected (via a negative feedback signal), the
+        offending fingerprint is replaced with a longer one, reducing the probability of the same
+        collision recurring. This makes the filter adaptive: it learns from its mistakes and
+        improves over time, at the cost of slightly higher memory usage.
+      </p>
+      <ul>
+        <li><a href="https://en.wikipedia.org/wiki/Cuckoo_filter" target="_blank" rel="noopener">Wikipedia — Cuckoo Filter</a></li>
+        <li><a href="https://www.cs.princeton.edu/~mfreed/docs/adaptivecuckoo-eurosys21.pdf" target="_blank" rel="noopener">Adaptive Cuckoo Filters (Research)</a></li>
+      </ul>
+    </section>
+  </div>
+
+  <!-- Load data structure scripts -->
+  <script src="bloomfilter.js"></script>
+  <script src="cuckoofilter.js"></script>
+  <script src="adaptivecuckoofilter.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
